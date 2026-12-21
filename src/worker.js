@@ -432,7 +432,7 @@ async function createSection({ request, env }) {
   const body = await readJson(request);
   const name = requireString(body, "name", "El nombre", 3, 60);
   const emojiRaw = optionalString(body, "emoji", "El emoji", 20);
-  const emoji = emojiRaw ? emojiRaw : "⚔️";
+  const emoji = emojiRaw ? emojiRaw : "";
   const description = optionalString(body, "description", "La descripción", 200) || "";
 
   const duplicate = await env.DB.prepare(
@@ -472,7 +472,7 @@ async function updateSection({ request, env, slug }) {
   if (body.name !== undefined) data.name = requireString(body, "name", "El nombre", 3, 60);
   if (body.emoji !== undefined) {
     const emoji = optionalString(body, "emoji", "El emoji", 20);
-    data.emoji = emoji ? emoji : "⚔️";
+    data.emoji = emoji ? emoji : "";
   }
   if (body.description !== undefined) {
     data.description = optionalString(body, "description", "La descripción", 200) || "";

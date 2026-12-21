@@ -2,7 +2,7 @@
 
 **Dos opciones. Un clic. Tú decides.**
 
-Duelo 1v1 es una web de batallas 1 contra 1 decididas por la comunidad. Cualquiera puede votar sin crear cuenta, el ranking Elo se reordena en vivo mientras la gente vota y cualquier persona registrada puede publicar sus propias secciones y participantes (anime, comida, videojuegos, música… lo que se te ocurra).
+Duelo 1v1 es un espacio abierto donde la comunidad propone temas, los enfrenta de a dos y vota cuál prefiere. Cualquiera puede votar sin crear cuenta, el ranking Elo se reordena en vivo mientras la gente vota y cualquier persona registrada puede publicar sus propias secciones y participantes (anime, cine, comida, música… lo que se te ocurra).
 
 🌐 **Demo / producción:** _pendiente de desplegar en Cloudflare_
 💻 **Código abierto** bajo licencia MIT.
@@ -11,7 +11,7 @@ Duelo 1v1 es una web de batallas 1 contra 1 decididas por la comunidad. Cualquie
 
 ## ✨ Qué incluye
 
-- **Duelos 1v1 aleatorios** en cada sección: tocas la tarjeta que más te gusta y tu voto se registra al instante.
+- **Duelos 1v1 aleatorios** en cada sección: tocas la opción que prefieres y tu voto se registra al instante.
 - **Ranking Elo en vivo**: cada voto recalcula el Elo (K = 32, Elo inicial 1000). El ranking se actualiza solo cada ~10 s y al votar se reordena de arriba a abajo con flechas ▲▼ que indican cuántos puestos subió o bajó cada participante.
 - **Porcentaje de enfrentamiento directo**: al votar se muestra cuántas veces ganó cada uno en ese duelo cara a cara.
 - **Votación sin cuenta**: los visitantes anónimos reciben una cookie `duelo_voter` para asociar sus votos; quien inicia sesión también suma sus votos a su panel.
@@ -22,7 +22,10 @@ Duelo 1v1 es una web de batallas 1 contra 1 decididas por la comunidad. Cualquie
   - El resto del mundo puede votar y ver el ranking, sin poder modificar nada.
 - **Buscador** de secciones en el inicio y filtro de participantes dentro de cada sección.
 - **Panel personal** (`#/panel`): tus secciones, tus participantes, tus votos, tu participante favorita y tus últimos duelos.
-- **Diseño responsive** con tema oscuro, sin frameworks ni paso de build en el frontend.
+- **6 temas de color** que recolorean toda la página: Papel (claro, por defecto), Tokyo Night, Catppuccin, Gruvbox, Everforest y Rosé Pine. Se cambian desde el selector arriba a la izquierda o con la tecla `T`, y la preferencia queda guardada en el navegador.
+- **Partícula que sigue al cursor**: una luz suave y un punto del color de acento persiguen el mouse con suavizado (solo en dispositivos con puntero fino y respetando `prefers-reduced-motion`).
+- **Diseño responsive** con tipografía editorial y sin frameworks ni paso de build en el frontend.
+- **Foto de perfil del sitio**: `public/img/perfil.jpg` (recorte cuadrado de la ilustración de portada; ver créditos) y favicon derivado de ella.
 - **Seguridad**: contraseñas con PBKDF2-SHA256 (50 000 iteraciones), sesión con JWT HS256 en cookie `HttpOnly` + `SameSite=Lax` (y `Secure` en HTTPS), validación de todos los campos y delimitación por dueño en el servidor.
 - **Base vacía al arrancar**: las temáticas las creas tú desde la web.
 
@@ -33,9 +36,9 @@ Duelo 1v1 es una web de batallas 1 contra 1 decididas por la comunidad. Cualquie
 ```
 public/                 Frontend estático (HTML + CSS + JS vanilla, sin build)
   index.html
-  favicon.svg
   css/styles.css
   js/app.js
+  img/                  Foto de perfil del sitio y favicon
 src/
   worker.js             API + router del Worker de Cloudflare
 migrations/
@@ -174,6 +177,12 @@ Todas las rutas devuelven JSON y, en caso de error, `{ "detail": "mensaje en esp
 - `#/` — Inicio: hero, totales, buscador y grid de secciones.
 - `#/s/:slug` — Sección: arena de duelos + ranking en vivo.
 - `#/panel` — Panel personal (requiere sesión).
+
+---
+
+## 🙏 Créditos
+
+- **Foto de perfil e icono del sitio:** recorte de la ilustración *"Hollow Knight drinks Monster Energy"* de **Creativworld** publicada en Displate (<https://displate.com/displate/9314061>). Los derechos de la obra son de su autor; se usa aquí como imagen de perfil del proyecto. Si el proyecto crece, conviene reemplazarla por una imagen propia o autorizada.
 
 ---
 
