@@ -7,6 +7,7 @@
  *   GET    /api/sections             POST /api/sections
  *   GET    /api/sections/:slug       PATCH /api/sections/:slug DELETE /api/sections/:slug
  *   GET    /api/sections/:slug/items POST /api/sections/:slug/items
+ *   POST   /api/sections/:slug/reactions (alterna una reacción con emoji)
  *   GET    /api/sections/:slug/duel
  *   POST   /api/sections/:slug/vote
  *   PATCH  /api/items/:id            DELETE /api/items/:id
@@ -24,6 +25,7 @@ const PBKDF2_ITERATIONS = 50000;
 const ELO_K = 32;
 const SECRET_FALLBACK = "dev-secret-solo-para-local";
 const ALLOWED_IMAGE_PREFIX = "/img/";
+const ALLOWED_REACTIONS = ["👍", "❤️", "🔥", "😂", "😮", "🤔"];
 
 class HttpError extends Error {
   constructor(status, detail) {
@@ -381,7 +383,8 @@ const SECTION_FIELDS = `
   s.id, s.slug, s.name, s.emoji, s.description, s.created_by, s.created_at, s.updated_at,
   COALESCE(u.name, 'Comunidad') AS creator_name,
   (SELECT COUNT(*) FROM items i WHERE i.section_id = s.id) AS item_count,
-  (SELECT COUNT(*) FROM votes v WHERE v.section_id = s.id) AS vote_count
+  (SELECT COUNT(*) FROM votes v WHERE v.section_id = s.id) AS vote_count,
+  (SELECT COUNT(*) FROM section_reactions r WHERE r.section_id = s.id) AS reaction_count
 `;
 
 async function getSectionBySlug(env, slug) {
@@ -504,11 +507,79 @@ async function deleteSection({ request, env, slug }) {
     throw new HttpError(403, "Solo quien creó la sección puede eliminarla");
   }
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM section_reactions WHERE section_id = ?").bind(section.id),
     env.DB.prepare("DELETE FROM votes WHERE section_id = ?").bind(section.id),
     env.DB.prepare("DELETE FROM items WHERE section_id = ?").bind(section.id),
     env.DB.prepare("DELETE FROM sections WHERE id = ?").bind(section.id),
   ]);
   return { status: 204 };
+}
+
+// ---------------------------------------------------------------------------
+// Reacciones por sección
+// ---------------------------------------------------------------------------
+
+function voterTokenFrom(request) {
+  const cookies = parseCookies(request.headers.get("Cookie") || "");
+  return cookies[VOTER_COOKIE] || null;
+}
+
+function formatReactions(rows) {
+  const byReaction = new Map();
+  for (const row of rows || []) byReaction.set(row.reaction, row);
+  return ALLOWED_REACTIONS.map((reaction) => {
+    const row = byReaction.get(reaction);
+    return {
+      reaction,
+      count: Number(row?.count || 0),
+      reacted: Boolean(Number(row?.reacted || 0)),
+    };
+  });
+}
+
+async function getSectionReactions(env, sectionId, voterToken) {
+  const { results } = await env.DB.prepare(
+    `SELECT reaction, COUNT(*) AS count,
+            MAX(CASE WHEN reactor_token = ? THEN 1 ELSE 0 END) AS reacted
+     FROM section_reactions
+     WHERE section_id = ?
+     GROUP BY reaction`,
+  )
+    .bind(voterToken || "__sin_token__", sectionId)
+    .all();
+  return formatReactions(results);
+}
+
+async function toggleReaction({ request, env, slug }) {
+  const section = await getSectionBySlug(env, slug);
+  const body = await readJson(request);
+  const reaction = typeof body.reaction === "string" ? body.reaction.trim() : "";
+  if (!ALLOWED_REACTIONS.includes(reaction)) {
+    throw new HttpError(422, "Esa reacción no está disponible");
+  }
+  let voterToken = voterTokenFrom(request);
+  const newCookies = [];
+  if (!voterToken) {
+    voterToken = crypto.randomUUID();
+    newCookies.push(voterCookie(voterToken, request));
+  }
+  const user = await getAuthUser(request, env);
+  const existing = await env.DB.prepare(
+    "SELECT id FROM section_reactions WHERE section_id = ? AND reaction = ? AND reactor_token = ?",
+  )
+    .bind(section.id, reaction, voterToken)
+    .first();
+  if (existing) {
+    await env.DB.prepare("DELETE FROM section_reactions WHERE id = ?").bind(existing.id).run();
+  } else {
+    await env.DB.prepare(
+      "INSERT INTO section_reactions (section_id, reaction, user_id, reactor_token) VALUES (?, ?, ?, ?)",
+    )
+      .bind(section.id, reaction, user ? user.id : null, voterToken)
+      .run();
+  }
+  const reactions = await getSectionReactions(env, section.id, voterToken);
+  return { body: { reactions, added: !existing }, cookies: newCookies };
 }
 
 // ---------------------------------------------------------------------------
@@ -518,7 +589,7 @@ async function deleteSection({ request, env, slug }) {
 const ITEM_COLUMNS =
   "id, section_id, name, emoji, image_url, description, elo, wins, losses, created_by, created_at";
 
-async function listItems({ env, slug, url }) {
+async function listItems({ request, env, slug, url }) {
   const section = await getSectionBySlug(env, slug);
   const q = (url.searchParams.get("q") || "").trim().slice(0, 80);
   let sql = `SELECT ${ITEM_COLUMNS} FROM items WHERE section_id = ?`;
@@ -530,7 +601,8 @@ async function listItems({ env, slug, url }) {
   }
   sql += " ORDER BY elo DESC, wins DESC, name ASC";
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
-  return { body: { section, items: results } };
+  const reactions = await getSectionReactions(env, section.id, voterTokenFrom(request));
+  return { body: { section, items: results, reactions } };
 }
 
 async function createItem({ request, env, slug }) {
@@ -841,8 +913,11 @@ async function handleApi(request, env) {
     }
     if ((m = path.match(/^\/api\/sections\/([^/]+)\/items$/))) {
       const slug = decodeURIComponent(m[1]);
-      if (method === "GET") return respond(await listItems({ env, slug, url }));
+      if (method === "GET") return respond(await listItems({ request, env, slug, url }));
       if (method === "POST") return respond(await createItem({ request, env, slug }));
+    }
+    if ((m = path.match(/^\/api\/sections\/([^/]+)\/reactions$/)) && method === "POST") {
+      return respond(await toggleReaction({ request, env, slug: decodeURIComponent(m[1]) }));
     }
     if ((m = path.match(/^\/api\/sections\/([^/]+)\/duel$/)) && method === "GET") {
       return respond(await nextDuel({ env, slug: decodeURIComponent(m[1]) }));

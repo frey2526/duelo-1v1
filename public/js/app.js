@@ -15,10 +15,10 @@ const SEARCH_ICON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none"
 const SECTION_EMOJIS = ["📚", "🎬", "🎵", "🎮", "🍕", "🌍", "⚽", "🎨", "🔬", "💡", "📱", "🧩"];
 const ITEM_EMOJIS = ["📚", "🎬", "🎵", "🎮", "🍕", "🌍", "⚽", "🎨", "⭐", "💡"];
 
-const THEME_STORAGE_KEY = "duelo-theme";
+const THEME_STORAGE_KEY = "duelo-theme-v2";
 const THEMES = [
-  { id: "papel", label: "Papel", bg: "#f4f2ec", sw1: "#f4f2ec", sw2: "#1f5d48" },
   { id: "tokyo-night", label: "Tokyo Night", bg: "#1a1b26", sw1: "#1a1b26", sw2: "#bb9af7" },
+  { id: "papel", label: "Papel", bg: "#f4f2ec", sw1: "#f4f2ec", sw2: "#1f5d48" },
   { id: "catppuccin", label: "Catppuccin", bg: "#1e1e2e", sw1: "#1e1e2e", sw2: "#cba6f7" },
   { id: "gruvbox", label: "Gruvbox", bg: "#282828", sw1: "#282828", sw2: "#d3869b" },
   { id: "everforest", label: "Everforest", bg: "#2d353b", sw1: "#2d353b", sw2: "#d699b6" },
@@ -38,6 +38,8 @@ const state = {
   duelError: null,
   result: null,
   voting: false,
+  reacting: false,
+  reactions: [],
   rankMoves: {},
   rankingQuery: "",
   pollTimer: null,
@@ -332,36 +334,25 @@ function themePickerHtml() {
     </div>`;
 }
 
-function initCursorParticle() {
+function initCursorGlow() {
   const finePointer = matchMedia("(pointer: fine)").matches;
   if (!finePointer || reduceMotion) return;
   const glow = $(".cursor-glow");
-  const dot = $(".cursor-dot");
-  if (!glow || !dot) return;
+  if (!glow) return;
 
   let targetX = innerWidth / 2;
   let targetY = innerHeight / 2;
   let glowX = targetX;
   let glowY = targetY;
-  let dotX = targetX;
-  let dotY = targetY;
   let frame = 0;
   let hasMoved = false;
 
   const step = () => {
     frame = 0;
-    // La luz persigue con más calma; la partícula va casi pegada al cursor.
     glowX += (targetX - glowX) * 0.12;
     glowY += (targetY - glowY) * 0.12;
-    dotX += (targetX - dotX) * 0.38;
-    dotY += (targetY - dotY) * 0.38;
     glow.style.transform = `translate3d(${glowX.toFixed(1)}px, ${glowY.toFixed(1)}px, 0)`;
-    dot.style.transform = `translate3d(${dotX.toFixed(1)}px, ${dotY.toFixed(1)}px, 0)`;
-    const moving =
-      Math.abs(targetX - glowX) > 0.4 ||
-      Math.abs(targetY - glowY) > 0.4 ||
-      Math.abs(targetX - dotX) > 0.4 ||
-      Math.abs(targetY - dotY) > 0.4;
+    const moving = Math.abs(targetX - glowX) > 0.4 || Math.abs(targetY - glowY) > 0.4;
     if (moving) frame = requestAnimationFrame(step);
   };
   const kick = () => {
@@ -376,8 +367,8 @@ function initCursorParticle() {
       targetY = event.clientY;
       if (!hasMoved) {
         hasMoved = true;
-        glowX = dotX = targetX;
-        glowY = dotY = targetY;
+        glowX = targetX;
+        glowY = targetY;
       }
       document.body.classList.add("has-pointer");
       kick();
@@ -452,6 +443,8 @@ function cleanupView() {
   clearTimeout(state.advanceTimer);
   state.advanceTimer = null;
   state.voting = false;
+  state.reacting = false;
+  state.reactions = [];
   state.result = null;
   state.duel = null;
   state.duelError = null;
@@ -596,6 +589,10 @@ function sectionCardHtml(section) {
   const leader = section.top_name
     ? `<span class="leader-badge"><span class="leader-k">Líder</span> ${section.top_emoji ? esc(section.top_emoji) + " " : ""}${esc(section.top_name)}</span>`
     : `<span class="leader-badge muted">Sin votos aún</span>`;
+  const votesLabel = `${section.vote_count} ${section.vote_count === 1 ? "voto" : "votos"}`;
+  const reactionsLabel = section.reaction_count
+    ? ` · ${section.reaction_count} ${section.reaction_count === 1 ? "reacción" : "reacciones"}`
+    : "";
   return `<a class="section-card" href="#/s/${encodeURIComponent(section.slug)}">
     <span class="section-card-top">
       ${sectionGlyph(section)}
@@ -605,7 +602,7 @@ function sectionCardHtml(section) {
     <p class="section-desc">${esc(section.description || "Sin descripción.")}</p>
     <span class="section-card-foot">
       ${leader}
-      <span class="vote-count">${section.vote_count} ${section.vote_count === 1 ? "voto" : "votos"}</span>
+      <span class="vote-count">${votesLabel}${reactionsLabel}</span>
     </span>
     <span class="section-creator">${section.created_by ? `Creada por ${esc(section.creator_name)}` : "Sección de la comunidad"}</span>
   </a>`;
@@ -667,6 +664,7 @@ async function renderSection(slug) {
     const data = await api(`/sections/${encodeURIComponent(slug)}/items`);
     if (token !== state.sectionLoadToken || state.route.name !== "section" || state.route.slug !== slug) return;
     state.sectionData = { section: data.section, items: data.items || [] };
+    state.reactions = data.reactions || [];
     state.rankingQuery = "";
     state.rankMoves = {};
     state.result = null;
@@ -705,6 +703,10 @@ function renderSectionShell() {
             <span class="chip"><span id="sec-votes-count">${section.vote_count}</span>&nbsp;${section.vote_count === 1 ? "voto" : "votos"}</span>
             <span class="chip">${section.created_by ? `Creada por ${esc(section.creator_name)}` : "Sección de la comunidad"}</span>
           </div>
+          <div class="reactions-row">
+            <span class="reactions-label">Reacciona</span>
+            <div class="reactions-bar" id="reactions-bar" role="group" aria-label="Reacciones a esta sección"></div>
+          </div>
         </div>
       </div>
       <div class="section-actions">
@@ -742,8 +744,53 @@ function renderSectionShell() {
     state.rankingQuery = search.value;
     renderRanking();
   });
+  renderReactions();
   renderArena();
   renderRanking();
+}
+
+function renderReactions() {
+  const bar = $("#reactions-bar");
+  if (!bar) return;
+  const reactions = state.reactions || [];
+  bar.innerHTML = reactions
+    .map(({ reaction, count, reacted }) => {
+      const countLabel = count
+        ? `, ${count} ${count === 1 ? "reacción" : "reacciones"}`
+        : "";
+      return `<button
+        class="reaction-btn ${reacted ? "is-active" : ""}"
+        type="button"
+        data-action="react"
+        data-reaction="${esc(reaction)}"
+        aria-pressed="${reacted ? "true" : "false"}"
+        aria-label="Reaccionar con ${esc(reaction)}${countLabel}"
+        title="Reaccionar con ${esc(reaction)}"
+      >
+        <span class="reaction-emoji" aria-hidden="true">${esc(reaction)}</span>
+        ${count > 0 ? `<span class="reaction-count">${fmtNum(count)}</span>` : ""}
+      </button>`;
+    })
+    .join("");
+}
+
+async function toggleReaction(reaction) {
+  if (!reaction || state.reacting || state.route.name !== "section") return;
+  const slug = state.route.slug;
+  state.reacting = true;
+  try {
+    const data = await api(`/sections/${encodeURIComponent(slug)}/reactions`, {
+      method: "POST",
+      body: { reaction },
+    });
+    if (state.route.name !== "section" || state.route.slug !== slug) return;
+    state.reactions = data.reactions || [];
+    renderReactions();
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    state.reacting = false;
+  }
 }
 
 function updateSectionCounts() {
@@ -988,8 +1035,10 @@ function startPolling(slug) {
       if (state.route.name !== "section" || state.route.slug !== slug) return;
       if (state.voting || state.result) return;
       state.sectionData = { section: data.section, items: data.items || [] };
+      state.reactions = data.reactions || [];
       applyRanking(data.items || []);
       updateSectionCounts();
+      renderReactions();
       renderRanking();
       if (state.duel) {
         const left = (data.items || []).find((item) => item.id === state.duel.left.id);
@@ -1643,6 +1692,9 @@ document.addEventListener("click", (event) => {
     case "reload-panel":
       renderPanel();
       break;
+    case "react":
+      if (trigger.dataset.reaction) toggleReaction(trigger.dataset.reaction);
+      break;
     case "vote":
       if (id) castVote(id);
       break;
@@ -1685,7 +1737,7 @@ document.addEventListener("click", (event) => {
 
 async function init() {
   syncThemeMeta(currentTheme());
-  initCursorParticle();
+  initCursorGlow();
   try {
     const data = await api("/auth/me");
     state.user = data.user;

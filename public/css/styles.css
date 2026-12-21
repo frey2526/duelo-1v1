@@ -376,7 +376,7 @@ img {
   mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85), transparent 70%);
 }
 
-/* Luz y partícula que persiguen al cursor --------------------------------- */
+/* Luz que persigue al cursor --------------------------------------------- */
 
 .cursor-glow {
   position: fixed;
@@ -400,36 +400,8 @@ img {
   will-change: transform;
 }
 
-.cursor-dot {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 75;
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  border-radius: 50%;
-  pointer-events: none;
-  background: var(--accent);
-  box-shadow:
-    0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent),
-    0 0 18px 4px color-mix(in srgb, var(--accent) 42%, transparent);
-  opacity: 0;
-  transform: translate3d(50vw, 30vh, 0);
-  transition: opacity 0.3s ease;
-  will-change: transform;
-}
-
 body.has-pointer .cursor-glow {
   opacity: 0.55;
-}
-
-body.has-pointer .cursor-dot {
-  opacity: 0.9;
-}
-
-body.modal-open .cursor-dot {
-  opacity: 0.5;
 }
 
 /* Botones ---------------------------------------------------------------- */
@@ -1452,6 +1424,76 @@ body.modal-open .cursor-dot {
   font-size: 0.76rem;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.reactions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.reactions-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.reactions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reaction-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease,
+    transform 0.12s ease;
+}
+
+.reaction-emoji {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.reaction-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.reaction-btn:hover {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  transform: translateY(-1px);
+}
+
+.reaction-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.reaction-btn.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.reaction-btn.is-active .reaction-count {
+  color: var(--accent-strong);
 }
 
 .section-actions {

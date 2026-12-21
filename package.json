@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:init": "wrangler d1 execute duelo-1v1 --local --file=migrations/0001_schema.sql",
-    "db:init:remote": "wrangler d1 execute duelo-1v1 --remote --file=migrations/0001_schema.sql",
+    "db:init": "wrangler d1 execute duelo-1v1 --local --file=migrations/0001_schema.sql && wrangler d1 execute duelo-1v1 --local --file=migrations/0002_seed_sections.sql",
+    "db:init:remote": "wrangler d1 execute duelo-1v1 --remote --file=migrations/0001_schema.sql && wrangler d1 execute duelo-1v1 --remote --file=migrations/0002_seed_sections.sql",
     "test": "node --test tests/"
   },
   "devDependencies": {

@@ -22,12 +22,13 @@ Duelo 1v1 es un espacio abierto donde la comunidad propone temas, los enfrenta d
   - El resto del mundo puede votar y ver el ranking, sin poder modificar nada.
 - **Buscador** de secciones en el inicio y filtro de participantes dentro de cada sección.
 - **Panel personal** (`#/panel`): tus secciones, tus participantes, tus votos, tu participante favorita y tus últimos duelos.
-- **6 temas de color** que recolorean toda la página: Papel (claro, por defecto), Tokyo Night, Catppuccin, Gruvbox, Everforest y Rosé Pine. Se cambian desde el selector arriba a la izquierda o con la tecla `T`, y la preferencia queda guardada en el navegador.
-- **Partícula que sigue al cursor**: una luz suave y un punto del color de acento persiguen el mouse con suavizado (solo en dispositivos con puntero fino y respetando `prefers-reduced-motion`).
+- **6 temas de color** que recolorean toda la página: Tokyo Night (oscuro, por defecto), Papel (claro), Catppuccin, Gruvbox, Everforest y Rosé Pine. Se cambian desde el selector arriba a la izquierda o con la tecla `T`, y la preferencia queda guardada en el navegador.
+- **Luz que sigue al cursor**: un halo suave del color de acento persigue el mouse con suavizado (solo en dispositivos con puntero fino y respetando `prefers-reduced-motion`).
+- **Reacciones con emoji por sección** (👍 ❤️ 🔥 😂 😮 🤔): cualquiera puede reaccionar sin cuenta y alternar su reacción; los conteos se actualizan en vivo y se muestran en la sección y en las tarjetas del inicio.
 - **Diseño responsive** con tipografía editorial y sin frameworks ni paso de build en el frontend.
 - **Foto de perfil del sitio**: `public/img/perfil.jpg` (recorte cuadrado de la ilustración de portada; ver créditos) y favicon derivado de ella.
 - **Seguridad**: contraseñas con PBKDF2-SHA256 (50 000 iteraciones), sesión con JWT HS256 en cookie `HttpOnly` + `SameSite=Lax` (y `Secure` en HTTPS), validación de todos los campos y delimitación por dueño en el servidor.
-- **Base vacía al arrancar**: las temáticas las creas tú desde la web.
+- **Secciones iniciales de la comunidad**: la migración `0002_seed_sections.sql` carga temáticas base (Personajes ficticios, Celebridades, Internet y tecnología, Historia y guerras, Personajes históricos, Misterio y curiosidades y sus subtemas) sin dueño; cualquiera con cuenta puede sumar participantes y crear más secciones.
 
 ---
 
@@ -42,7 +43,8 @@ public/                 Frontend estático (HTML + CSS + JS vanilla, sin build)
 src/
   worker.js             API + router del Worker de Cloudflare
 migrations/
-  0001_schema.sql       Esquema D1 (SQLite): users, sections, items, votes
+  0001_schema.sql       Esquema D1 (SQLite): users, sections, items, votes, section_reactions
+  0002_seed_sections.sql Secciones iniciales de la comunidad (idempotente)
 tests/
   api.test.mjs          Pruebas de integración con node:test + wrangler dev
 wrangler.toml           Configuración de Cloudflare Workers + D1 + Assets
@@ -73,11 +75,11 @@ Requisitos: Node.js 20+ (probado con 26) y npm.
 ```bash
 npm install
 cp .dev.vars.example .dev.vars    # pon una SECRET_KEY larga y aleatoria
-npm run db:init                   # crea las tablas en la D1 local (.wrangler/state)
+npm run db:init                   # crea las tablas y carga las secciones iniciales en la D1 local (.wrangler/state)
 npm run dev                       # http://localhost:8787
 ```
 
-La base local arranca **vacía**: abre `http://localhost:8787`, crea tu cuenta, crea la primera sección y agrega al menos dos participantes para empezar a votar.
+`db:init` aplica el esquema y la migración de secciones iniciales (temáticas sin dueño, listas para agregar participantes). También puedes borrar `.wrangler/state` y volver a ejecutar `npm run db:init` para empezar de cero; o abrir `http://localhost:8787`, registrarte y crear tus propias temáticas.
 
 > Si quieres usar otro puerto: `npx wrangler dev --port 8788`.
 
@@ -154,8 +156,9 @@ Todas las rutas devuelven JSON y, en caso de error, `{ "detail": "mensaje en esp
 | `GET` | `/api/sections/:slug` | Detalle de una sección. |
 | `PATCH` | `/api/sections/:slug` | Edita sección (solo su creador). |
 | `DELETE` | `/api/sections/:slug` | Borra sección, participantes y votos (solo su creador). |
-| `GET` | `/api/sections/:slug/items?q=` | Participantes ordenados por Elo (ranking). |
+| `GET` | `/api/sections/:slug/items?q=` | Participantes ordenados por Elo (ranking) + reacciones de la sección. |
 | `POST` | `/api/sections/:slug/items` | Agrega participante `{ name, emoji?, description?, image_url? }` (requiere sesión). |
+| `POST` | `/api/sections/:slug/reactions` | `{ reaction }` (👍 ❤️ 🔥 😂 😮 🤔) → alterna tu reacción anónima y devuelve los conteos. |
 | `PATCH` | `/api/items/:id` | Edita participante (su creador o el de la sección). |
 | `DELETE` | `/api/items/:id` | Borra participante y sus votos (su creador o el de la sección). |
 | `GET` | `/api/sections/:slug/duel` | Devuelve dos participantes al azar para un duelo. |

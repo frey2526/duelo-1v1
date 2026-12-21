@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="tokyo-night">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,7 +8,7 @@
       name="description"
       content="Duelos 1 contra 1 curados por la comunidad: vota sin cuenta, mira el ranking Elo moverse en vivo y crea tu propia sección pública."
     />
-    <meta name="theme-color" content="#f4f2ec" />
+    <meta name="theme-color" content="#1a1b26" />
     <link rel="icon" href="/img/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -20,22 +20,21 @@
     <script>
       // Aplica el tema guardado antes de pintar para evitar parpadeos.
       try {
-        var savedTheme = localStorage.getItem("duelo-theme");
+        var savedTheme = localStorage.getItem("duelo-theme-v2");
         var themeColors = {
-          papel: "#f4f2ec",
           "tokyo-night": "#1a1b26",
+          papel: "#f4f2ec",
           catppuccin: "#1e1e2e",
           gruvbox: "#282828",
           everforest: "#2d353b",
           "rose-pine": "#faf4ed",
         };
-        if (savedTheme && themeColors[savedTheme]) {
-          document.documentElement.dataset.theme = savedTheme;
-          var metaTheme = document.querySelector('meta[name="theme-color"]');
-          if (metaTheme) metaTheme.setAttribute("content", themeColors[savedTheme]);
-        }
+        var activeTheme = savedTheme && themeColors[savedTheme] ? savedTheme : "tokyo-night";
+        document.documentElement.dataset.theme = activeTheme;
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute("content", themeColors[activeTheme]);
       } catch (error) {
-        /* sin acceso a localStorage: se usa el tema por defecto */
+        /* sin acceso a localStorage: Tokyo Night por defecto */
       }
     </script>
     <link rel="stylesheet" href="/css/styles.css" />
@@ -43,7 +42,6 @@
   <body>
     <div class="bg-decor" aria-hidden="true"></div>
     <div class="cursor-glow" aria-hidden="true"></div>
-    <div class="cursor-dot" aria-hidden="true"></div>
     <header class="site-header" id="site-header"></header>
     <main id="app" class="app-main" tabindex="-1"></main>
     <footer class="site-footer">

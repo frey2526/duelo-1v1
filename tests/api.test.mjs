@@ -217,6 +217,59 @@ test("flujo completo: sección, participantes, duelos, votos y ranking", async (
   assert.equal(listado.data.section.vote_count, 2);
   assert.equal(listado.data.items.length, 1);
   assert.equal(listado.data.items[0].name, "Luffy");
+  assert.equal(listado.data.reactions.find((r) => r.reaction === "🔥").count, 0);
+
+  // Reacciones anónimas con emoji: alternar, contar y validar.
+  const reaccion = await anon(`/sections/${slug}/reactions`, {
+    method: "POST",
+    body: { reaction: "🔥" },
+  });
+  assert.equal(reaccion.status, 200);
+  assert.equal(reaccion.data.added, true);
+  assert.equal(reaccion.data.reactions.find((r) => r.reaction === "🔥").count, 1);
+  assert.equal(reaccion.data.reactions.find((r) => r.reaction === "🔥").reacted, true);
+
+  const otraReaccion = await anon(`/sections/${slug}/reactions`, {
+    method: "POST",
+    body: { reaction: "😂" },
+  });
+  assert.equal(otraReaccion.status, 200);
+
+  const listadoReacciones = await anon(`/sections/${slug}/items`);
+  const fuego = listadoReacciones.data.reactions.find((r) => r.reaction === "🔥");
+  assert.equal(fuego.count, 1);
+  assert.equal(fuego.reacted, true);
+
+  const visitante = client();
+  const sumaReaccion = await visitante(`/sections/${slug}/reactions`, {
+    method: "POST",
+    body: { reaction: "🔥" },
+  });
+  assert.equal(sumaReaccion.data.reactions.find((r) => r.reaction === "🔥").count, 2);
+  assert.equal(sumaReaccion.data.reactions.find((r) => r.reaction === "🔥").reacted, true);
+
+  // La cookie anónima emitida permite alternar la propia reacción.
+  const quitarVisitante = await visitante(`/sections/${slug}/reactions`, {
+    method: "POST",
+    body: { reaction: "🔥" },
+  });
+  assert.equal(quitarVisitante.data.added, false);
+  assert.equal(quitarVisitante.data.reactions.find((r) => r.reaction === "🔥").count, 1);
+
+  const reaccionInvalida = await anon(`/sections/${slug}/reactions`, {
+    method: "POST",
+    body: { reaction: "💣" },
+  });
+  assert.equal(reaccionInvalida.status, 422);
+
+  const quitarReaccion = await anon(`/sections/${slug}/reactions`, {
+    method: "POST",
+    body: { reaction: "🔥" },
+  });
+  assert.equal(quitarReaccion.status, 200);
+  assert.equal(quitarReaccion.data.added, false);
+  assert.equal(quitarReaccion.data.reactions.find((r) => r.reaction === "🔥").count, 0);
+  assert.equal(quitarReaccion.data.reactions.find((r) => r.reaction === "🔥").reacted, false);
 
   // Solo el creador de la sección administra sus participantes.
   const otro = client();

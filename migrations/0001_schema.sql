@@ -45,7 +45,18 @@ CREATE TABLE IF NOT EXISTS votes (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS section_reactions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  section_id INTEGER NOT NULL REFERENCES sections(id) ON DELETE CASCADE,
+  reaction TEXT NOT NULL,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reactor_token TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (section_id, reaction, reactor_token)
+);
+
 CREATE INDEX IF NOT EXISTS idx_items_section ON items(section_id);
 CREATE INDEX IF NOT EXISTS idx_votes_section ON votes(section_id);
 CREATE INDEX IF NOT EXISTS idx_votes_user ON votes(user_id);
 CREATE INDEX IF NOT EXISTS idx_votes_pair ON votes(winner_id, loser_id);
+CREATE INDEX IF NOT EXISTS idx_section_reactions_section ON section_reactions(section_id);
