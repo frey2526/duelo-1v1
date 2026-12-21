@@ -1,0 +1,16 @@
+{
+  "name": "duelo-1v1",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Duelos 1 contra 1 decididos por la comunidad: secciones públicas, votación abierta, ranking Elo en vivo. Cloudflare Workers + D1.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute duelo-1v1 --local --file=migrations/0001_schema.sql",
+    "db:init:remote": "wrangler d1 execute duelo-1v1 --remote --file=migrations/0001_schema.sql",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
