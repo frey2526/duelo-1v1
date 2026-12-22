@@ -1120,6 +1120,13 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       return handleApi(request, env);
     }
+    // Google Search Console verifica con la URL exacta terminada en .html;
+    // se sirve desde el Worker para evitar el redirect limpio de Assets.
+    if (url.pathname === "/google77e113a1136fd62b.html") {
+      return new Response("google-site-verification: google77e113a1136fd62b.html\n", {
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
     return env.ASSETS.fetch(request);
   },
 };
