@@ -1,4 +1,4 @@
-name = "duelo-1v1"
+name = "duelosrandomxd"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
@@ -11,5 +11,5 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "duelo-1v1"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "78d71079-d976-4377-9aff-0eda05cc0a0d"
 migrations_dir = "migrations"

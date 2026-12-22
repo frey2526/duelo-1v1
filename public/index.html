@@ -1,27 +1,28 @@
 <!doctype html>
-<html lang="es" data-theme="tokyo-night">
+<html lang="es" data-theme="grafito">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Duelo 1v1 — La comunidad decide</title>
+    <title>Duelo 1v1 — Peleas de internet, decididas por la gente</title>
     <meta
       name="description"
-      content="Duelos 1 contra 1 curados por la comunidad: vota sin cuenta, mira el ranking Elo moverse en vivo y crea tu propia sección pública."
+      content="Elige una temática, compara dos opciones y vota sin cuenta. El ranking Elo se mueve en vivo; para crear tu propia sección sí necesitas una cuenta gratis."
     />
-    <meta name="theme-color" content="#1a1b26" />
+    <meta name="theme-color" content="#0f1419" />
     <link rel="icon" href="/img/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;500;600;700&family=Caveat:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
     <script>
       // Aplica el tema guardado antes de pintar para evitar parpadeos.
       try {
-        var savedTheme = localStorage.getItem("duelo-theme-v2");
+        var savedTheme = localStorage.getItem("duelo-theme-v3");
         var themeColors = {
+          grafito: "#0f1419",
           "tokyo-night": "#1a1b26",
           papel: "#f4f2ec",
           catppuccin: "#1e1e2e",
@@ -29,12 +30,20 @@
           everforest: "#2d353b",
           "rose-pine": "#faf4ed",
         };
-        var activeTheme = savedTheme && themeColors[savedTheme] ? savedTheme : "tokyo-night";
+        var activeTheme = savedTheme && themeColors[savedTheme] ? savedTheme : "grafito";
         document.documentElement.dataset.theme = activeTheme;
         var metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) metaTheme.setAttribute("content", themeColors[activeTheme]);
       } catch (error) {
-        /* sin acceso a localStorage: Tokyo Night por defecto */
+        /* sin acceso a localStorage: Grafito por defecto */
+      }
+      try {
+        var savedLang = localStorage.getItem("duelo-lang");
+        var browserLang = (navigator.languages && navigator.languages[0]) || navigator.language || "es";
+        var activeLang = savedLang === "es" || savedLang === "en" ? savedLang : String(browserLang).toLowerCase().indexOf("en") === 0 ? "en" : "es";
+        document.documentElement.lang = activeLang;
+      } catch (error) {
+        /* sin acceso a localStorage: se detecta en app.js */
       }
     </script>
     <link rel="stylesheet" href="/css/styles.css" />
@@ -46,11 +55,13 @@
     <main id="app" class="app-main" tabindex="-1"></main>
     <footer class="site-footer">
       <div class="footer-inner">
-        <p><strong>Duelo 1v1</strong> · Proyecto de comunidad, código abierto.</p>
+        <p><strong>Duelo 1v1</strong> · <span id="footer-tagline">Hecho a mano por gente que discute por internet. Código abierto.</span></p>
         <p class="footer-links">
-          <a href="https://github.com/frey2526/duelo-1v1" target="_blank" rel="noopener">
+          <a id="footer-code" href="https://github.com/frey2526/duelo-1v1" target="_blank" rel="noopener">
             Ver código en GitHub ↗
           </a>
+          <span>·</span>
+          <a id="footer-credits" href="/creditos">Créditos de las fotos</a>
           <span>·</span>
           <span>Cloudflare Workers + D1</span>
         </p>

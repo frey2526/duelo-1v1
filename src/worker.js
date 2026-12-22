@@ -8,8 +8,12 @@
  *   GET    /api/sections/:slug       PATCH /api/sections/:slug DELETE /api/sections/:slug
  *   GET    /api/sections/:slug/items POST /api/sections/:slug/items
  *   POST   /api/sections/:slug/reactions (alterna una reacción con emoji)
+ *   GET    /api/sections/:slug/comments
+ *   POST   /api/sections/:slug/comments
+ *   DELETE /api/comments/:id
  *   GET    /api/sections/:slug/duel
  *   POST   /api/sections/:slug/vote
+ *   GET    /api/leaderboard
  *   PATCH  /api/items/:id            DELETE /api/items/:id
  *   GET    /api/stats                (requiere sesión)
  */
@@ -583,6 +587,60 @@ async function toggleReaction({ request, env, slug }) {
 }
 
 // ---------------------------------------------------------------------------
+// Comentarios por sección
+// ---------------------------------------------------------------------------
+
+async function listComments({ env, slug }) {
+  const section = await getSectionBySlug(env, slug);
+  const { results } = await env.DB.prepare(
+    `SELECT id, section_id, user_id, author_name, body, created_at
+     FROM section_comments
+     WHERE section_id = ?
+     ORDER BY id DESC
+     LIMIT 60`,
+  )
+    .bind(section.id)
+    .all();
+  return { body: { comments: results } };
+}
+
+async function createComment({ request, env, slug }) {
+  const section = await getSectionBySlug(env, slug);
+  const body = await readJson(request);
+  const text = requireString(body, "body", "El comentario", 1, 400);
+  const user = await getAuthUser(request, env);
+  const rawAuthor = optionalString(body, "author_name", "El nombre", 32);
+  const authorName = user ? user.username : rawAuthor || "Anónimo";
+
+  const inserted = await env.DB.prepare(
+    `INSERT INTO section_comments (section_id, user_id, author_name, body)
+     VALUES (?, ?, ?, ?)
+     RETURNING id, section_id, user_id, author_name, body, created_at`,
+  )
+    .bind(section.id, user ? user.id : null, authorName, text)
+    .first();
+  return { status: 201, body: { comment: inserted } };
+}
+
+async function deleteComment({ request, env, id }) {
+  const user = await requireUser(request, env);
+  const comment = await env.DB.prepare(
+    `SELECT c.id, c.user_id, s.created_by AS section_owner
+     FROM section_comments c
+     JOIN sections s ON s.id = c.section_id
+     WHERE c.id = ?`,
+  )
+    .bind(id)
+    .first();
+  if (!comment) throw new HttpError(404, "Comentario no encontrado");
+  if (comment.user_id !== user.id && comment.section_owner !== user.id) {
+    throw new HttpError(403, "No puedes eliminar este comentario");
+  }
+  await env.DB.prepare("DELETE FROM section_comments WHERE id = ?").bind(id).run();
+  return { status: 204 };
+}
+
+// ---------------------------------------------------------------------------
 // Participantes (items)
 // ---------------------------------------------------------------------------
 
@@ -804,6 +862,38 @@ async function castVote({ request, env, slug }) {
 }
 
 // ---------------------------------------------------------------------------
+// Ranking global (todas las secciones)
+// ---------------------------------------------------------------------------
+
+async function getLeaderboard({ env, url }) {
+  const sortParam = (url.searchParams.get("sort") || "votes").toLowerCase();
+  const limitRaw = parseInt(url.searchParams.get("limit") || "100", 10);
+  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 200) : 100;
+  const orderBy =
+    sortParam === "elo"
+      ? "i.elo DESC, i.wins DESC, i.name ASC"
+      : "(i.wins + i.losses) DESC, i.wins DESC, i.elo DESC, i.name ASC";
+  const { results } = await env.DB.prepare(
+    `SELECT i.id, i.section_id, i.name, i.emoji, i.image_url, i.description,
+            i.elo, i.wins, i.losses,
+            (i.wins + i.losses) AS total_duels,
+            s.slug AS section_slug, s.name AS section_name, s.emoji AS section_emoji
+     FROM items i
+     JOIN sections s ON s.id = i.section_id
+     ORDER BY ${orderBy}
+     LIMIT ?`,
+  )
+    .bind(limit)
+    .all();
+  return {
+    body: {
+      sort: sortParam === "elo" ? "elo" : "votes",
+      items: results,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Estadísticas del panel
 // ---------------------------------------------------------------------------
 
@@ -903,6 +993,9 @@ async function handleApi(request, env) {
     if (path === "/api/stats" && method === "GET") {
       return respond(await getStats({ request, env }));
     }
+    if (path === "/api/leaderboard" && method === "GET") {
+      return respond(await getLeaderboard({ env, url }));
+    }
 
     let m;
     if ((m = path.match(/^\/api\/sections\/([^/]+)$/))) {
@@ -919,6 +1012,14 @@ async function handleApi(request, env) {
     if ((m = path.match(/^\/api\/sections\/([^/]+)\/reactions$/)) && method === "POST") {
       return respond(await toggleReaction({ request, env, slug: decodeURIComponent(m[1]) }));
     }
+    if ((m = path.match(/^\/api\/sections\/([^/]+)\/comments$/))) {
+      const slug = decodeURIComponent(m[1]);
+      if (method === "GET") return respond(await listComments({ env, slug }));
+      if (method === "POST") return respond(await createComment({ request, env, slug }));
+    }
+    if ((m = path.match(/^\/api\/comments\/(\d+)$/)) && method === "DELETE") {
+      return respond(await deleteComment({ request, env, id: parseInt(m[1], 10) }));
+    }
     if ((m = path.match(/^\/api\/sections\/([^/]+)\/duel$/)) && method === "GET") {
       return respond(await nextDuel({ env, slug: decodeURIComponent(m[1]) }));
     }
@@ -933,15 +1034,84 @@ async function handleApi(request, env) {
     throw new HttpError(404, "Ruta no encontrada");
   } catch (err) {
     if (err instanceof HttpError) {
-      return jsonResponse({ detail: err.message }, err.status);
+      return jsonResponse({ detail: localizeDetail(err.message, request) }, err.status);
     }
     const message = String((err && err.message) || err);
     if (/UNIQUE constraint failed/i.test(message)) {
-      return jsonResponse({ detail: "Ese valor ya existe" }, 409);
+      return jsonResponse({ detail: localizeDetail("Ese valor ya existe", request) }, 409);
     }
     console.error("API error:", err);
-    return jsonResponse({ detail: "Error interno del servidor" }, 500);
+    return jsonResponse({ detail: localizeDetail("Error interno del servidor", request) }, 500);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Mensajes de error en inglés (según cabecera Accept-Language)
+// ---------------------------------------------------------------------------
+
+const EN_LABELS = {
+  "El nombre": "Name",
+  "El emoji": "Emoji",
+  "La descripción": "Description",
+  "La URL de la imagen": "Image URL",
+  "El correo": "Email",
+  "El comentario": "Comment",
+};
+
+const EN_DETAILS = {
+  "El cuerpo de la petición debe ser JSON válido": "The request body must be valid JSON",
+  "El cuerpo de la petición debe ser un objeto JSON": "The request body must be a JSON object",
+  "Inicia sesión para continuar": "Log in to continue",
+  "El correo electrónico no es válido": "The email address is not valid",
+  "La contraseña debe tener al menos 8 caracteres": "The password must be at least 8 characters long",
+  "La contraseña es demasiado larga": "The password is too long",
+  "La contraseña debe incluir al menos una letra y un número": "The password must include at least one letter and one number",
+  "Ya existe una cuenta con ese correo": "An account with that email already exists",
+  "Correo y contraseña son obligatorios": "Email and password are required",
+  "Correo o contraseña incorrectos": "Incorrect email or password",
+  "Sesión cerrada": "Logged out",
+  "Sección no encontrada": "Section not found",
+  "Ya existe una sección con ese nombre": "A section with that name already exists",
+  "Solo quien creó la sección puede editarla": "Only the section's creator can edit it",
+  "Solo quien creó la sección puede eliminarla": "Only the section's creator can delete it",
+  "No enviaste ningún cambio": "You did not send any changes",
+  "Esa reacción no está disponible": "That reaction is not available",
+  "Comentario no encontrado": "Comment not found",
+  "No puedes eliminar este comentario": "You cannot delete this comment",
+  "Participante no encontrado": "Contestant not found",
+  "No tienes permiso para editar este participante": "You do not have permission to edit this contestant",
+  "No tienes permiso para eliminar este participante": "You do not have permission to delete this contestant",
+  "La imagen debe ser una URL que empiece con http(s):// o una ruta /img/": "The image must be a URL starting with http(s):// or an /img/ path",
+  "Faltan los participantes del duelo": "The duel contestants are missing",
+  "No puedes votar por el mismo participante": "You cannot vote for the same contestant",
+  "Uno de los participantes no existe en esta sección": "One of the contestants does not exist in this section",
+  "Esta sección necesita al menos 2 participantes para empezar a votar": "This section needs at least 2 contestants to start voting",
+  "Ruta no encontrada": "Route not found",
+  "Ese valor ya existe": "That value already exists",
+  "Error interno del servidor": "Internal server error",
+};
+
+function localizeDetail(detail, request) {
+  const header = request.headers.get("Accept-Language") || "";
+  if (!header.toLowerCase().startsWith("en")) return detail;
+  if (EN_DETAILS[detail]) return EN_DETAILS[detail];
+  let m;
+  if ((m = detail.match(/^Ya existe un participante llamado "(.*)" en esta sección$/))) {
+    return `A contestant named "${m[1]}" already exists in this section`;
+  }
+  if ((m = detail.match(/^(El nombre|El emoji|La descripción|La URL de la imagen|El correo|El comentario) (.+)$/))) {
+    const label = EN_LABELS[m[1]];
+    const rest = m[2];
+    if (rest === "es obligatorio") return `${label} is required`;
+    if (rest === "no es válido") return `${label} is not valid`;
+    if ((m = rest.match(/^debe tener al menos (\d+) caracteres$/))) {
+      return `${label} must be at least ${m[1]} characters long`;
+    }
+    if ((m = rest.match(/^no puede superar los (\d+) caracteres$/))) {
+      return `${label} cannot exceed ${m[1]} characters`;
+    }
+  }
+  return detail;
 }
 
 export default {

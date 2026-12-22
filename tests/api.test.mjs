@@ -299,6 +299,19 @@ test("flujo completo: sección, participantes, duelos, votos y ranking", async (
   assert.equal(stats.data.mine.sections, 1);
   assert.equal(stats.data.my_sections[0].slug, slug);
 
+  // Ranking global de todas las secciones.
+  const lbVotes = await anon("/leaderboard?sort=votes");
+  assert.equal(lbVotes.status, 200);
+  assert.equal(lbVotes.data.sort, "votes");
+  assert.equal(lbVotes.data.items.length, 2);
+  assert.equal(lbVotes.data.items[0].total_duels, 2);
+  assert.equal(lbVotes.data.items[1].total_duels, 1);
+  assert.equal(lbVotes.data.items[0].name, "Goku");
+  const lbElo = await anon("/leaderboard?sort=elo");
+  assert.equal(lbElo.status, 200);
+  assert.equal(lbElo.data.sort, "elo");
+  assert.ok(lbElo.data.items[0].elo >= lbElo.data.items[1].elo);
+
   // Borrar la sección elimina todo en cascada.
   const del = await api(`/sections/${slug}`, { method: "DELETE" });
   assert.equal(del.status, 204);

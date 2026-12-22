@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:init": "wrangler d1 execute duelo-1v1 --local --file=migrations/0001_schema.sql && wrangler d1 execute duelo-1v1 --local --file=migrations/0002_seed_sections.sql",
-    "db:init:remote": "wrangler d1 execute duelo-1v1 --remote --file=migrations/0001_schema.sql && wrangler d1 execute duelo-1v1 --remote --file=migrations/0002_seed_sections.sql",
+    "db:init": "wrangler d1 execute duelo-1v1 --local --file=migrations/0001_schema.sql && wrangler d1 execute duelo-1v1 --local --file=migrations/0002_seed_sections.sql && wrangler d1 execute duelo-1v1 --local --file=migrations/0003_seed_items.sql && wrangler d1 execute duelo-1v1 --local --file=migrations/0004_more_items.sql && wrangler d1 execute duelo-1v1 --local --file=migrations/0005_fix_images_and_sections.sql && wrangler d1 execute duelo-1v1 --local --file=migrations/0006_comments.sql",
+    "db:init:remote": "wrangler d1 execute duelo-1v1 --remote --file=migrations/0001_schema.sql && wrangler d1 execute duelo-1v1 --remote --file=migrations/0002_seed_sections.sql && wrangler d1 execute duelo-1v1 --remote --file=migrations/0003_seed_items.sql && wrangler d1 execute duelo-1v1 --remote --file=migrations/0004_more_items.sql && wrangler d1 execute duelo-1v1 --remote --file=migrations/0005_fix_images_and_sections.sql && wrangler d1 execute duelo-1v1 --remote --file=migrations/0006_comments.sql",
     "test": "node --test tests/"
   },
   "devDependencies": {
