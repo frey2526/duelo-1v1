@@ -6,7 +6,7 @@
 
 Duelo 1v1 is an open space where the community proposes topics, pits them against each other in pairs and votes for its favorite. Anyone can vote without creating an account, the Elo ranking reorders live while people vote, and any registered person can publish their own sections and contestants (anime, movies, food, music… whatever comes to mind).
 
-🌐 **Live demo:** <https://duelo1v1.randoms.workers.dev>
+🌐 **Live demo:** <https://duelo1v1.shocking-freezer-136.workers.dev>
 💻 **Open source** under the MIT license.
 
 The interface is **bilingual (Spanish / English)**: it detects the browser language automatically and includes a manual language switcher (🌐) in the header. The default theme is **Grafito (Graphite)**, a neutral dark theme with a turquoise accent.
@@ -222,7 +222,7 @@ MIT © 2026 Freybert Gonzaléz. See [LICENSE](LICENSE).
 
 Duelo 1v1 es un espacio abierto donde la comunidad propone temas, los enfrenta de a dos y vota cuál prefiere. Cualquiera puede votar sin crear cuenta, el ranking Elo se reordena en vivo mientras la gente vota y cualquier persona registrada puede publicar sus propias secciones y participantes (anime, cine, comida, música… lo que se te ocurra).
 
-🌐 **Demo en vivo:** <https://duelo1v1.randoms.workers.dev>
+🌐 **Demo en vivo:** <https://duelo1v1.shocking-freezer-136.workers.dev>
 💻 **Código abierto** bajo licencia MIT.
 
 La interfaz es **bilingüe (español / inglés)**: detecta automáticamente el idioma del navegador e incluye un selector manual de idioma (🌐) en la cabecera. El tema por defecto es **Grafito**, un tema oscuro neutro con acento turquesa.

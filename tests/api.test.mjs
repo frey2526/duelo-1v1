@@ -78,6 +78,7 @@ function client() {
 
 before(async () => {
   wrangler("d1", "execute", "duelo-1v1", "--local", "--persist-to", persistDir, "--file=migrations/0001_schema.sql");
+  wrangler("d1", "execute", "duelo-1v1", "--local", "--persist-to", persistDir, "--file=migrations/0006_comments.sql");
   server = spawn("npx", ["wrangler", "dev", "--port", String(PORT), "--ip", "127.0.0.1", "--persist-to", persistDir], {
     cwd: ROOT,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
@@ -270,6 +271,24 @@ test("flujo completo: sección, participantes, duelos, votos y ranking", async (
   assert.equal(quitarReaccion.data.added, false);
   assert.equal(quitarReaccion.data.reactions.find((r) => r.reaction === "🔥").count, 0);
   assert.equal(quitarReaccion.data.reactions.find((r) => r.reaction === "🔥").reacted, false);
+
+  // Comentarios: usuario registrado, visitante anónimo y borrado por el autor.
+  const comentario = await api(`/sections/${slug}/comments`, {
+    method: "POST",
+    body: { body: "Comentario de prueba" },
+  });
+  assert.equal(comentario.status, 201);
+  assert.equal(comentario.data.comment.author_name, "Bea");
+  const comentarioAnon = await visitante(`/sections/${slug}/comments`, {
+    method: "POST",
+    body: { body: "Hola desde el anonimato" },
+  });
+  assert.equal(comentarioAnon.status, 201);
+  const listaComentarios = await anon(`/sections/${slug}/comments`);
+  assert.equal(listaComentarios.status, 200);
+  assert.equal(listaComentarios.data.comments.length, 2);
+  const borrarComentario = await api(`/comments/${comentario.data.comment.id}`, { method: "DELETE" });
+  assert.equal(borrarComentario.status, 204);
 
   // Solo el creador de la sección administra sus participantes.
   const otro = client();

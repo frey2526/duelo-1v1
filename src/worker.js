@@ -610,7 +610,7 @@ async function createComment({ request, env, slug }) {
   const text = requireString(body, "body", "El comentario", 1, 400);
   const user = await getAuthUser(request, env);
   const rawAuthor = optionalString(body, "author_name", "El nombre", 32);
-  const authorName = user ? user.username : rawAuthor || "Anónimo";
+  const authorName = user ? user.name : rawAuthor || "Anónimo";
 
   const inserted = await env.DB.prepare(
     `INSERT INTO section_comments (section_id, user_id, author_name, body)
