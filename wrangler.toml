@@ -1,4 +1,4 @@
-name = "duelosrandomxd"
+name = "duelo1v1"
 account_id = "136ef138ba856b0c15248adf4e34ca28"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
