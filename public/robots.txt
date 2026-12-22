@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://duelosrandomxd.shocking-freezer-136.workers.dev/sitemap.xml
